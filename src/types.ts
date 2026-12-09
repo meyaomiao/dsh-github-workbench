@@ -12,11 +12,15 @@ export interface ClientCtx {
   effect(fn: () => (() => void) | void, label?: string): void;
   /**
    * 运行时服务等待(cordis Context 方法,非服务属性):声明依赖并在其
-   * 就绪时执行回调。DSH 0.1.5+ 用于等待官方原生右侧栏服务。
+   * 就绪时执行回调。DSH 0.1.5+ / 0.2.x 用于等待官方原生右侧栏服务。
    */
   inject?(
     deps: readonly string[],
-    fn: (ctx: { get(name: string): unknown }) => (() => void) | void,
+    fn: (ctx: {
+      get(name: string): unknown;
+      effect?(fn: () => (() => void) | void, label?: string): void;
+      slots?: ClientCtx['slots'];
+    }) => (() => void) | void,
   ): { dispose?: () => void };
   /** 官方座位系统(DSH web client 核心服务;原生右侧栏内容体注册需要)。 */
   slots?: {

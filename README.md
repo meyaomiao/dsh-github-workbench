@@ -31,12 +31,14 @@
 
 | 插件版本 | 状态 | 对应 DSH |
 |---|---|---|
-| **0.3.x**（当前主线） | ✅ | **0.1.5-rc.1 / 0.1.5-rc.2**（及之后的 0.1.5 线；页签走官方原生右侧栏） |
+| **0.3.x**（当前主线） | ✅ | **0.1.5-rc.1 ~ 0.2.2-rc.5 / 0.2.3-alpha.4**（已验证 0.2.2-rc.5 与 0.2.3-alpha.4 原生右侧栏 `sidebarRightTabs` + `slots` 契约） |
 | 0.2.x | 🔧 维护态（仅修 bug） | DSH ≤ 0.1.2-rc.1（仍兼容 0.1.1-rc.2 / 0.1.2-alpha.4；better-sidebar 页签或独立面板） |
 
 ### 本次升级功能变化
 
-- **页签宿主迁移**：DSH 0.1.5+ 优先注册官方原生右侧栏（`ctx.sidebarRightTabs`），better-sidebar 降为旧宿主回退，独立面板兜底不变。
+- **DSH 0.2.2-rc.5 / 0.2.3-alpha.4 兼容验证与修复**：补齐官方引导卡片 `SidebarRightGuideEntry.id` 必填字段、原生页签内容体接入 `useTabInfo().tab.visible`（折叠或切走时暂停轮询）、原生注册绑定 `injected.effect` 防止热重载重复占位，并适配 0.2.x 官方主题色令牌（`--dsw-alias-state-business/error/warn/done-primary`）。
+- **Search 422 细节展示与 REST 列表回退**：GitHub 错误展示 `message` + `errors[]` 明细（空 body 422 不再出现悬空冒号）；Issues / PR 页签首屏 Search 422 时自动回退仓库 REST `/issues` 与 `/pulls` 列表（Issue 滤除 PR，PR 按 `merged_at` 拆 closed/merged），收件箱跨仓 Search 保持仅展示错误明细。
+- **页签宿主迁移**：DSH 0.1.5+ / 0.2.x 优先注册官方原生右侧栏（`ctx.sidebarRightTabs`），better-sidebar 降为旧宿主回退，独立面板兜底不变。
 - **官方已有的交给官方**：不画赞踩、不画交付文件卡；聊天里的 GitHub 链接接管仍依赖旧宿主，原生形态暂不覆盖。
 - 0.3.x 在 DSH 0.1.2 + better-sidebar 上 **页签会退化成独立面板**；要旧页签请留在 0.2.x。
 
@@ -64,7 +66,7 @@
 
 - **双形态挂载**:已装 [dsh-better-sidebar](https://github.com/omdsh-dev/DSH-better-sidebar) → 注册为侧边栏页签;独立安装 → 自动降级为**对话区右侧可展开/收起的自绘面板**(同一套组件,运行时自动协商)
 - **Code**:目录树一次拉取(`git/trees?recursive=1`)+ 文本文件行号预览(<900KB);二进制/超大文件降级为 GitHub 外链;<600px 时树自动收进「目录」抽屉
-- **Issues / PR 全量列表**:Search API(`is:issue` / `is:pr`)不被 PR 占坑;默认按最新创建排序,可切最近更新;页签角标与工具条显示真实总数;底部「加载更多」翻页;PR 拆成开放 / 已关闭(未合并) / 已合并
+- **Issues / PR 全量列表**:Search API(`is:issue` / `is:pr`)不被 PR 占坑;默认按最新创建排序,可切最近更新;页签角标与工具条显示真实总数;底部「加载更多」翻页;PR 拆成开放 / 已关闭(未合并) / 已合并;首屏 Search 422 自动回退仓库 REST 列表并展示完整 `errors[]` 报错明细
 - **写操作全家桶**:新建 Issue / 新建 PR(head·base 可选)/ 评论 / 编辑标题正文 / 编辑删除评论 / 关闭重开 —— 关闭与删评有确认门
 - **合并三法强确认**:merge / squash / rebase 下拉选择,执行前弹窗展示方法与目标分支
 - **CI 控制**:runs 列表实时状态图标,行悬停 ⟳ 重跑、✕ 取消(取消需确认),点击直达原 run 页
@@ -111,7 +113,7 @@ dsh plugin --profile web add .
 
 ## 🧩 平台集成细节(给插件开发者)
 
-- 消费 [`ctx.betterSidebar`](https://github.com/omdsh-dev/DSH-better-sidebar/blob/main/docs/external-plugin-guide.md):`inject=['betterSidebar']`(cordis 访问授权)+ `package.json dsh.client.inject` 声明 bundle 依赖 `dsh-better-sidebar`(loader 加载顺序)——**两层缺一不可**,否则服务访问被代理拒绝或模块被跳过(踩坑实录见源码注释)
+- 原生右侧栏(DSH 0.1.5+ / 0.2.x):`src/client.ts` 模块级 `inject = ['slots']`、`package.json` `dsh.client.inject = ['slots']`(**禁止**将 `betterSidebar` / `dsh-better-sidebar` 放入模块级注入,否则在无 better-sidebar 的原生 DSH 宿主上会永久 `pending` 无法激活);通过 `ctx.inject(['sidebarRightTabs', 'sidebarRight'], ...)` 运行时等待原生服务,注册带 `guide[].id` 的页签类型及 `sidebar.right.pane.tab` / `sidebar.right.pane.tab.title` 座位,内容体消费 `useTabInfo().tab.visible`;旧宿主 [`ctx.betterSidebar`](https://github.com/omdsh-dev/DSH-better-sidebar/blob/main/docs/external-plugin-guide.md) 仅做 `try/catch` 守护探测回退
 - 根节点流式撑满 TabContent(不用 absolute inset:0,避免逃逸覆盖侧边栏框架)
 - 容器查询三档自适应(<600 抽屉态 / ≥720 / ≥1000);`visible=false` 时暂停轮询省配额
 

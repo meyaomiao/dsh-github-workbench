@@ -115,7 +115,7 @@ function TreeRow(props: {
               style={{ color: 'var(--dsw-alias-label-tertiary)' }} />
           : null}
         <GwIcon name={node.type === 'tree' ? (isOpen ? 'folder-open' : 'folder') : 'file'} size={13}
-          style={{ color: node.type === 'tree' ? 'var(--dsw-alias-accent-primary)' : 'var(--dsw-alias-label-tertiary)' }} />
+          style={{ color: node.type === 'tree' ? 'var(--gw-accent)' : 'var(--dsw-alias-label-tertiary)' }} />
         <span className="gw-tree-name">{node.name}</span>
         {node.type === 'blob' && node.size !== undefined && (
           <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--dsw-alias-label-tertiary)' }}>

@@ -100,9 +100,9 @@ export function PullsView({ ghRef, branches, visible, onCount, initialDetail, on
           <button key={pr.number} className="gw-row" onClick={() => setDetail(pr.number)}>
             <span className="gw-stateic"
               style={{ color: stateFilter === 'merged' || (pr.merged_at && pr.state === 'closed')
-                ? 'var(--dsw-alias-state-merged, #a371f7)'
+                ? 'var(--gw-merged)'
                 : pr.state === 'closed'
-                ? 'var(--dsw-alias-state-danger-primary)'
+                ? 'var(--gw-danger)'
                 : pr.draft ? 'var(--dsw-alias-label-tertiary)'
                 : 'var(--dsw-alias-state-success-primary)' }}>
               <GwIcon name={stateFilter === 'merged' || pr.merged_at ? 'merge' : pr.state === 'closed' ? 'x-circle' : 'pr'} />
@@ -319,9 +319,9 @@ function PullDrawer(props: { ghRef: GhRef; number: number; onClose: () => void; 
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                 ·
                 {badChecks > 0
-                  ? <span className="gw-checkdot" style={{ background: 'var(--dsw-alias-state-danger-primary)' }} />
+                  ? <span className="gw-checkdot" style={{ background: 'var(--gw-danger)' }} />
                   : pendingChecks > 0
-                    ? <span className="gw-checkdot" style={{ background: 'var(--dsw-alias-state-attention-primary)' }} />
+                    ? <span className="gw-checkdot" style={{ background: 'var(--gw-warn)' }} />
                     : <span className="gw-checkdot" style={{ background: 'var(--dsw-alias-state-success-primary)' }} />}
                 {badChecks > 0 ? `失败 ${badChecks}` : pendingChecks > 0 ? '进行中' : `通过 ${okChecks}`}
               </span>
@@ -398,7 +398,7 @@ function PullDrawer(props: { ghRef: GhRef; number: number; onClose: () => void; 
 function CheckDot(props: { run: api.GhCheckRun }): ReactNode {
   const color = props.run.conclusion === 'success' ? 'var(--dsw-alias-state-success-primary)'
     : props.run.conclusion && props.run.conclusion !== 'skipped' && props.run.conclusion !== 'neutral'
-      ? 'var(--dsw-alias-state-danger-primary)'
-      : 'var(--dsw-alias-state-attention-primary)';
+      ? 'var(--gw-danger)'
+      : 'var(--gw-warn)';
   return <span className="gw-checkdot" style={{ background: color }} />;
 }

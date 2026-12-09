@@ -12,7 +12,7 @@
 import { createElement, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { ClientCtx, SidebarRegistry, TabDescriptorLike } from './types.ts';
-import { iconFor } from './icons.ts';
+import { GwIcon, iconFor } from './icons.ts';
 import { WorkbenchApp } from './workbench.tsx';
 import { ensureStyles } from './styles.ts';
 import { loadPanelWidth, savePanelWidth } from './config.ts';
@@ -35,12 +35,18 @@ export function mountWorkbench(ctx: ClientCtx): () => void {
   /** 挂载状态(声明先于形态〇:seat 回调可能同步触发,避免 TDZ)。 */
   let tabDisposer: (() => void) | null = null;
   let standaloneDisposer: (() => void) | null = null;
+  let timer: ReturnType<typeof setInterval> | null = null;
+  let lateCheck: ReturnType<typeof setInterval> | null = null;
   let settled = false; // 已收敛到最终形态?
   const started = Date.now();
 
-  // ---------- 形态〇:官方原生右侧栏(DSH 0.1.5+,最高优先) ----------
-  // 参照 better-sidebar 0.19 native/index.ts:座位声明早于服务 provide,
-  // 必须等 sidebarRightTabs 服务本身,不能靠声明触发。
+  const stopPolling = (): void => {
+    if (timer !== null) { clearInterval(timer); timer = null; }
+    if (lateCheck !== null) { clearInterval(lateCheck); lateCheck = null; }
+  };
+
+  // ---------- 形态〇:官方原生右侧栏(DSH 0.1.5+ / 0.2.x,最高优先) ----------
+  // 座位声明早于服务 provide,必须等 sidebarRightTabs 服务本身,不能靠声明触发。
   let nativeDisposer: (() => void) | null = null;
   let seatDisposer: (() => void) | undefined;
   if (typeof ctx.inject === 'function') {
@@ -52,14 +58,18 @@ export function mountWorkbench(ctx: ClientCtx): () => void {
               id: string; kind: string;
               priority?: 'extension' | 'builtin' | 'fallback';
               title: (address: string) => string;
-              guide?: readonly { order: number; title: () => string; icon?: unknown }[];
+              guide?: readonly {
+                id: string; order: number; title: () => string;
+                icon?: (props: { size?: number; className?: string }) => React.ReactNode;
+              }[];
             }): () => void;
           }
           | undefined;
         if (tabs === undefined || typeof tabs.register !== 'function') return;
 
         // 双入口仲裁:native 后到时,收掉可能已挂的 betterSidebar 页签 /
-        // 独立面板(收敛保证,杜绝双挂载)。
+        // 独立面板并停止轮询(收敛保证,杜绝双挂载与定时器泄漏)。
+        stopPolling();
         try { tabDisposer?.(); tabDisposer = null; } catch { /* 已清理 */ }
         try { standaloneDisposer?.(); standaloneDisposer = null; } catch { /* 已清理 */ }
         settled = true;
@@ -70,13 +80,14 @@ export function mountWorkbench(ctx: ClientCtx): () => void {
           priority: 'extension',
           title: () => inboxTitle(),
           guide: [{
+            id: 'workbench',
             order: 55,
             title: () => 'GitHub 工作台',
-            icon: (props: { size?: number }) => iconFor('octo')(props.size ?? 16),
+            icon: GuideIcon,
           }],
         });
 
-        const slots = ctx.slots;
+        const slots = injected.slots ?? ctx.slots;
         const disposeSlots: (() => void)[] = [];
         if (slots !== undefined) {
           disposeSlots.push(
@@ -88,19 +99,27 @@ export function mountWorkbench(ctx: ClientCtx): () => void {
             slots.inject('sidebar.right.pane.tab.title', () => slots.register({
               name: 'sidebar.right.pane.tab.title',
               key: 'dsh-github-workbench',
-              inject: () => ({}),
             }, NativeTitle)),
           );
         } else {
           console.warn('[github-workbench] ctx.slots 不可用,原生内容体未注册');
         }
 
-        nativeDisposer = (): void => {
-          for (const dispose of disposeSlots.reverse()) dispose();
+        let disposed = false;
+        const disposeNative = (): void => {
+          if (disposed) return;
+          disposed = true;
+          for (const dispose of [...disposeSlots].reverse()) dispose();
           disposeType();
-          nativeDisposer = null;
+          if (nativeDisposer === disposeNative) nativeDisposer = null;
         };
-        return nativeDisposer;
+        nativeDisposer = disposeNative;
+        // 绑定到 injected 子 fiber 生命周期:ui-sidebar-right 热重载时自动释放旧注册,
+        // 避免重入触发 keyed slot 重复注册异常。
+        if (typeof injected.effect === 'function') {
+          injected.effect(() => disposeNative, 'github-workbench: native right sidebar');
+        }
+        return disposeNative;
       });
       seatDisposer = typeof seat?.dispose === 'function' ? () => seat.dispose?.() : undefined;
     } catch (error) {
@@ -108,10 +127,26 @@ export function mountWorkbench(ctx: ClientCtx): () => void {
     }
   }
 
-  const immediate = nativeDisposer === null ? lookup(ctx) : undefined;
+  if (nativeDisposer !== null) {
+    return () => {
+      stopPolling();
+      stopInbox();
+      nativeDisposer?.();
+      seatDisposer?.();
+    };
+  }
+
+  const immediate = lookup(ctx);
   if (immediate) {
-    const disposeTab = mountAsTab(ctx, immediate);
-    return () => { stopInbox(); disposeTab(); seatDisposer?.(); };
+    tabDisposer = mountAsTab(ctx, immediate);
+    return () => {
+      stopPolling();
+      stopInbox();
+      tabDisposer?.();
+      tabDisposer = null;
+      nativeDisposer?.();
+      seatDisposer?.();
+    };
   }
 
 
@@ -140,15 +175,15 @@ export function mountWorkbench(ctx: ClientCtx): () => void {
   const sidebarMarker = (): boolean =>
     typeof document !== 'undefined' && !!document.querySelector('[data-dsh-better-sidebar]');
 
-  const timer = setInterval(() => {
+  timer = setInterval(() => {
     const d = dbg.__GW_DEBUG__!;
     d.ticks = (d.ticks as number) + 1;
-    d.marker = typeof document !== 'undefined' && !!document.querySelector('[data-dsh-better-sidebar]');
+    d.marker = sidebarMarker();
     // ① 服务就绪 → 官方 tab 路径(最高优先;若此前误挂独立面板则先撤再切)
     //    原生右侧栏已激活 ⇒ 本形态让位(防双入口)
     const reg = nativeDisposer === null ? probeLookup() : undefined;
     if (reg) {
-      clearInterval(timer);
+      stopPolling();
       if (standaloneDisposer) {
         console.info('[github-workbench] betterSidebar 服务迟到:卸载独立面板,切换为侧边栏页签');
         standaloneDisposer();
@@ -159,53 +194,69 @@ export function mountWorkbench(ctx: ClientCtx): () => void {
       d.settled = 'tab';
       return;
     }
-    if (settled) return;
+    if (settled) {
+      stopPolling();
+      return;
+    }
 
     // ② 侧边栏环境 ⇒ 继续等服务(防御上限 60s),永不降级
     if (d.marker) return;
 
     // ③ 确认非侧边栏环境且超过宽限期 ⇒ 独立面板兜底(原生栏已激活则永不)
     if (Date.now() - started > 5_000 && nativeDisposer === null) {
-      clearInterval(timer);
+      if (timer !== null) { clearInterval(timer); timer = null; }
       standaloneDisposer = mountStandalone();
       settled = true;
       d.settled = 'standalone';
       // 兜底后低频守望:better-sidebar 若之后才就绪,自动切换为 tab
-      const lateCheck = setInterval(() => {
+      lateCheck = setInterval(() => {
         const lateReg = nativeDisposer === null ? lookup(ctx) : undefined;
         if (lateReg && standaloneDisposer) {
-          clearInterval(lateCheck);
+          stopPolling();
           console.info('[github-workbench] 独立面板运行中检测到 betterSidebar,自动切换为侧边栏页签');
           standaloneDisposer?.();
           standaloneDisposer = null;
           tabDisposer = mountAsTab(ctx, lateReg);
         } else if (!standaloneDisposer) {
-          clearInterval(lateCheck);
+          stopPolling();
         }
       }, 2_000);
     }
   }, 250);
 
   return () => {
-    clearInterval(timer);
+    stopPolling();
     stopInbox();
     tabDisposer?.();
+    tabDisposer = null;
     standaloneDisposer?.();
+    standaloneDisposer = null;
     nativeDisposer?.();
     seatDisposer?.();
   };
 }
+
+function GuideIcon(props: { size?: number; className?: string }): React.ReactNode {
+  return GwIcon({ name: 'octo', size: props.size ?? 16, className: props.className });
+}
+
+interface NativeTabInfoLike {
+  readonly tab?: { readonly visible?: boolean };
+}
+
+const useNoopTabInfo = (): NativeTabInfoLike | undefined => undefined;
 
 function inboxTitle(): string {
   const n = getInboxStore().unreadCount();
   return n > 0 ? `GitHub 工作台 (${n})` : 'GitHub 工作台';
 }
 
-/** 原生座位的内容体:框架注入 sessionId(会话作用域);恒可见。 */
-function NativeBody(props: { sessionId?: string }): React.ReactNode {
+/** 原生座位的内容体:消费宿主 sessionId 与 useTabInfo().tab.visible(折叠/切页时暂停轮询)。 */
+function NativeBody(props: { sessionId?: string; useTabInfo?: () => NativeTabInfoLike }): React.ReactNode {
+  const info = (props.useTabInfo ?? useNoopTabInfo)();
   return createElement(WorkbenchApp, {
     sessionId: props.sessionId ?? '',
-    visible: true,
+    visible: info?.tab?.visible ?? true,
   });
 }
 

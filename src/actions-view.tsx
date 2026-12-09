@@ -120,11 +120,11 @@ function RunIcon(props: { run: api.GhRun }): ReactNode {
   let name: IconName = 'circle-idle';
   let color = 'var(--dsw-alias-label-tertiary)';
   let spin = false;
-  if (r.status === 'in_progress') { name = 'loader'; color = 'var(--dsw-alias-state-attention-primary)'; spin = true; }
+  if (r.status === 'in_progress') { name = 'loader'; color = 'var(--gw-warn)'; spin = true; }
   else if (r.status === 'queued') { name = 'loader'; color = 'var(--dsw-alias-label-secondary)'; }
   else if (r.conclusion === 'success') { name = 'check-circle'; color = 'var(--dsw-alias-state-success-primary)'; }
   else if (r.conclusion && r.conclusion !== 'skipped' && r.conclusion !== 'neutral') {
-    name = 'x-circle'; color = 'var(--dsw-alias-state-danger-primary)';
+    name = 'x-circle'; color = 'var(--gw-danger)';
   }
   return <GwIcon name={name} className={spin ? 'gw-spin' : ''} style={{ color }} />;
 }

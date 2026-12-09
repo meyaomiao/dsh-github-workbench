@@ -92,7 +92,7 @@ export function IssuesView({ ghRef, onCount, initialDetail, onConsumeDeep }: Lis
         {list?.map((it) => (
           <button key={it.number} className="gw-row" onClick={() => setDetail(it.number)}>
             <span className="gw-stateic"
-              style={{ color: it.state === 'closed' ? 'var(--dsw-alias-state-danger-primary)' : 'var(--dsw-alias-state-success-primary)' }}>
+              style={{ color: it.state === 'closed' ? 'var(--gw-danger)' : 'var(--dsw-alias-state-success-primary)' }}>
               <GwIcon name={it.state === 'closed' ? 'x-circle' : 'issue'} />
             </span>
             <span className="gw-rowmain">
@@ -316,8 +316,8 @@ function IssueDrawer(props: { ghRef: GhRef; number: number; onClose: () => void;
 }
 
 export function StateIcon(props: { closed: boolean; merged?: boolean }): ReactNode {
-  const color = props.merged ? 'var(--dsw-alias-state-merged, #a371f7)'
-    : props.closed ? 'var(--dsw-alias-state-danger-primary)' : 'var(--dsw-alias-state-success-primary)';
+  const color = props.merged ? 'var(--gw-merged)'
+    : props.closed ? 'var(--gw-danger)' : 'var(--dsw-alias-state-success-primary)';
   return <span className="gw-stateic" style={{ color, display: 'inline-flex', marginRight: 6, verticalAlign: '-2px' }}>
     <GwIcon name={props.merged ? 'merge' : props.closed ? 'x-circle' : 'issue'} size={13} />
   </span>;
