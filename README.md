@@ -17,7 +17,21 @@
 
 </div>
 
-## 🤝 合作伙伴：米云
+## 🤝 合作伙伴
+
+### DeepClub 深云
+
+<a href="https://deepclub.net">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/deepclub-banner-zh-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/deepclub-banner-zh-light.png">
+    <img src="docs/assets/deepclub-banner-zh-dark.png" alt="DeepClub 深云 · 统一大模型 API 网关 deepclub.net" width="760">
+  </picture>
+</a>
+
+**[DeepClub 深云](https://deepclub.net)** —— 统一大模型 API 网关（`https://deepclub.net/v1`）：一把 API 密钥直连 Claude Opus 5.5、GPT-6.2、Gemini 4、DeepSeek V4.1、GLM-5.3；原生兼容 OpenAI、Anthropic Messages 与 Gemini 接口，100% 完整保留思维链、零系统提示词掺水、429 与故障秒级无感容灾，按量计费、零数据留存（ZDR）。
+
+### 米云 MIYUN
 
 <a href="https://momotoken.win"><img src="docs/assets/miyun-banner.png" alt="米云 MIYUN · 多模型 AI API 聚合平台 momotoken.win" width="760"></a>
 

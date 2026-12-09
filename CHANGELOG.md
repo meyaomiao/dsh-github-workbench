@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- 文档：在 `README.md` 新增 DeepClub 深云双主题宣传横幅（自动适配 GitHub 明暗主题，静态资源收录于 `docs/assets/`）。
+
 ## 0.3.1
 
 - 兼容 DSH `0.2.2-rc.5` 与 `0.2.3-alpha.4`：补齐原生右侧栏 `guide[].id` 必填字段与 `injected.effect` 热重载清理；明确 `dsh.client.inject = ["slots"]` 与跨版本兼容守卫测试。
