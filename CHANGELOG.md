@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- 兼容 DSH `0.2.2-rc.5` 与 `0.2.3-alpha.4`：补齐原生右侧栏 `guide[].id` 必填字段与 `injected.effect` 热重载清理；明确 `dsh.client.inject = ["slots"]` 与跨版本兼容守卫测试。
+- 修复 Issues / PR 列表遇到 GitHub Search HTTP 422 时仅展示 `Validation Failed` 的问题：拼接 `errors[]` 明细，并在首屏 Search 422 时自动回退 REST `/issues` 与 `/pulls` 列表分页。Closes #11（#12）。
+
 ## 0.3.0
 
 - DSH 0.1.5-rc.1 / 0.1.5-rc.2：页签优先注册官方原生右侧栏；better-sidebar 降为旧宿主回退。
